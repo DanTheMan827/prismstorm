@@ -26,10 +26,13 @@ jobs:
         if: steps.cache.outputs.cache-hit != 'true'
         run: curl -fsSL -o "$RUNNER_TEMP/$TOOLCHAIN_ARCHIVE" "$TOOLCHAIN_URL"
 
+      # The archive holds device nodes (e.g. sysroot/dev/fuse) that a non-root tar cannot create;
+      # cross-compiling never uses them, so skip the /dev trees of the sysroot and target rootfs
       - name: Extract toolchain
         run: |
           mkdir -p "$RUNNER_TEMP/toolchain"
-          tar -xJf "$RUNNER_TEMP/$TOOLCHAIN_ARCHIVE" -C "$RUNNER_TEMP/toolchain"
+          tar -xJf "$RUNNER_TEMP/$TOOLCHAIN_ARCHIVE" -C "$RUNNER_TEMP/toolchain" \
+            --exclude='*/sysroot/dev' --exclude='*/target/dev'
 
       # GCC 4.9.3 + SDL 2.0.14 + Mali GLES2: builds with the OpenGL ES 2 renderer, fullscreen by default,
       # and bundles every shared library the game uses from the sysroot
