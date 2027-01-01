@@ -433,6 +433,10 @@ void Game::updatePlayer(float dt) {
     pp_.x = clampf(pp_.x, pr, ARENA_W - pr);
     pp_.y = clampf(pp_.y, pr, ARENA_H - pr);
 
+    // the moving ship ripples the grid; stronger the faster it goes, nothing when it stops
+    float moveAmt = std::min(1.f, len(pv_) / speed);
+    if (moveAmt > 0.05f) grid_.impulse(pp_, 70, 1000.f * moveAmt * dt);
+
     // exhaust
     if (len2(pv_) > 400.f && frand() < 0.8f) {
         Vec2 back = -norm(pv_);
@@ -590,7 +594,9 @@ void Game::updateBullets(float dt) {
             }
         }
         if (b.life <= 0) b.dead = true;
-        if (!b.dead) grid_.impulse(b.p, 30, 18.f * dt * 120.f);  // same push per second at any step rate
+        // wake: radius wider than the grid spacing so every bullet ripples the lines it crosses;
+        // strength is per second (scaled by dt) so the push is the same at any step rate
+        if (!b.dead) grid_.impulse(b.p, 46, 3000.f * dt);
     }
     bullets_.erase(std::remove_if(bullets_.begin(), bullets_.end(), [](const Bullet& b) { return b.dead; }),
                    bullets_.end());
