@@ -1,0 +1,103 @@
+name: Desktop builds
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+env:
+  SDL_VERSION: 2.30.10
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x64
+            os: ubuntu-latest
+          - name: macos-universal
+            os: macos-14
+          - name: windows-x64
+            os: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      # ---- Linux: distro SDL2, shipped next to the binary (the binary looks in its own folder first)
+      - name: Install SDL2 (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsdl2-dev
+
+      - name: Build (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j "$(nproc)"
+          mkdir -p dist/prismstorm
+          cp build/prismstorm README.md dist/prismstorm/
+          cp "$(ldd build/prismstorm | awk '/libSDL2-2.0.so.0/ {print $3}')" dist/prismstorm/
+          tar -czf dist/prismstorm-${{ matrix.name }}.tar.gz -C dist prismstorm
+
+      # ---- macOS: SDL2 built from source as a static universal (arm64 + x86_64) library
+      - name: Build SDL2 (macOS, static universal)
+        if: runner.os == 'macOS'
+        run: |
+          curl -fsSL -o sdl.tar.gz "https://github.com/libsdl-org/SDL/releases/download/release-${SDL_VERSION}/SDL2-${SDL_VERSION}.tar.gz"
+          tar -xzf sdl.tar.gz
+          cmake -S "SDL2-${SDL_VERSION}" -B sdl-build -DCMAKE_BUILD_TYPE=Release \
+                -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TEST=OFF \
+                -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.13 \
+                -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/sdl2"
+          cmake --build sdl-build -j "$(sysctl -n hw.ncpu)"
+          cmake --install sdl-build
+
+      - name: Build (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DPRISM_STATIC_SDL=ON \
+                -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/sdl2" \
+                -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.13
+          cmake --build build -j "$(sysctl -n hw.ncpu)"
+          lipo -info build/prismstorm
+          mkdir -p dist/prismstorm
+          cp build/prismstorm README.md dist/prismstorm/
+          tar -czf dist/prismstorm-${{ matrix.name }}.tar.gz -C dist prismstorm
+
+      # ---- Windows: official SDL2 development package for Visual C++
+      - name: Install SDL2 (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $url = "https://github.com/libsdl-org/SDL/releases/download/release-$env:SDL_VERSION/SDL2-devel-$env:SDL_VERSION-VC.zip"
+          Invoke-WebRequest $url -OutFile sdl2.zip
+          Expand-Archive sdl2.zip -DestinationPath $env:RUNNER_TEMP
+          "SDL2_ROOT=$env:RUNNER_TEMP\SDL2-$env:SDL_VERSION" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          cmake -B build -A x64 -DSDL2_DIR="$env:SDL2_ROOT\cmake"
+          cmake --build build --config Release
+          New-Item -ItemType Directory -Force dist\prismstorm | Out-Null
+          Copy-Item build\Release\prismstorm.exe, README.md dist\prismstorm\
+          Copy-Item "$env:SDL2_ROOT\lib\x64\SDL2.dll" dist\prismstorm\
+
+      - name: Upload artifact (Linux / macOS)
+        if: runner.os != 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: prismstorm-${{ matrix.name }}
+          # tarball keeps the executable bit (artifact zips drop it)
+          path: dist/prismstorm-${{ matrix.name }}.tar.gz
+
+      - name: Upload artifact (Windows)
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: prismstorm-${{ matrix.name }}
+          path: dist/prismstorm

@@ -1,0 +1,66 @@
+// Prism Storm
+// Copyright (C) 2026 Daniel Radtke
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+#pragma once
+#include <stddef.h>
+#include <cstring>
+#include <cstdlib>
+#include <cstdio>
+namespace std {
+class string {
+public:
+    string() { set("", 0); }
+    string(const char* s) { set(s, ::strlen(s)); }
+    string(const char* s, size_t n) { set(s, n); }
+    string(const string& o) { set(o.p_, o.n_); }
+    string(string&& o) noexcept : p_(o.p_), n_(o.n_) { o.p_ = nullptr; o.n_ = 0; }
+    ~string() { ::free(p_); }
+    string& operator=(const string& o) { if (this != &o) { ::free(p_); set(o.p_, o.n_); } return *this; }
+    string& operator=(string&& o) noexcept { if (this != &o) { ::free(p_); p_ = o.p_; n_ = o.n_; o.p_ = nullptr; o.n_ = 0; } return *this; }
+    string& operator=(const char* s) { ::free(p_); set(s, ::strlen(s)); return *this; }
+    size_t size() const { return n_; }
+    size_t length() const { return n_; }
+    bool empty() const { return n_ == 0; }
+    const char* c_str() const { return p_ ? p_ : ""; }
+    const char* data() const { return c_str(); }
+    char& operator[](size_t i) { return p_[i]; }
+    const char& operator[](size_t i) const { return p_[i]; }
+    string& append(const char* s, size_t n) {
+        char* np = static_cast<char*>(::malloc(n_ + n + 1));
+        if (n_) ::memcpy(np, p_, n_);
+        ::memcpy(np + n_, s, n);
+        np[n_ + n] = 0;
+        ::free(p_);
+        p_ = np;
+        n_ += n;
+        return *this;
+    }
+    string& operator+=(const string& o) { return append(o.c_str(), o.n_); }
+    string& operator+=(const char* s) { return append(s, ::strlen(s)); }
+    string& operator+=(char c) { return append(&c, 1); }
+private:
+    void set(const char* s, size_t n) { p_ = static_cast<char*>(::malloc(n + 1)); if (n) ::memcpy(p_, s, n); p_[n] = 0; n_ = n; }
+    char* p_ = nullptr;
+    size_t n_ = 0;
+};
+inline string operator+(const string& a, const string& b) { string r(a); r += b; return r; }
+inline string operator+(const string& a, const char* b) { string r(a); r += b; return r; }
+inline string operator+(const char* a, const string& b) { string r(a); r += b; return r; }
+inline string operator+(const string& a, char b) { string r(a); r += b; return r; }
+inline string to_string(long long v) { char b[32]; ::snprintf(b, sizeof b, "%lld", v); return string(b); }
+inline string to_string(int v) { return to_string((long long)v); }
+}

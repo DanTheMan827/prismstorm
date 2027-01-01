@@ -1,0 +1,83 @@
+// Prism Storm
+// Copyright (C) 2026 Daniel Radtke
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+#pragma once
+#include <stddef.h>
+#include <new>
+#include <utility>
+#include <cstdlib>
+namespace std {
+template <class T> class vector {
+public:
+    typedef T* iterator;
+    typedef const T* const_iterator;
+    vector() = default;
+    vector(const vector& o) { reserve(o.n_); for (size_t i = 0; i < o.n_; ++i) new (d_ + i) T(o.d_[i]); n_ = o.n_; }
+    vector(vector&& o) noexcept : d_(o.d_), n_(o.n_), c_(o.c_) { o.d_ = nullptr; o.n_ = o.c_ = 0; }
+    ~vector() { clear(); ::free(d_); }
+    vector& operator=(const vector& o) {
+        if (this != &o) { clear(); reserve(o.n_); for (size_t i = 0; i < o.n_; ++i) new (d_ + i) T(o.d_[i]); n_ = o.n_; }
+        return *this;
+    }
+    vector& operator=(vector&& o) noexcept {
+        if (this != &o) { clear(); ::free(d_); d_ = o.d_; n_ = o.n_; c_ = o.c_; o.d_ = nullptr; o.n_ = o.c_ = 0; }
+        return *this;
+    }
+    size_t size() const { return n_; }
+    bool empty() const { return n_ == 0; }
+    T* data() { return d_; }
+    const T* data() const { return d_; }
+    T& operator[](size_t i) { return d_[i]; }
+    const T& operator[](size_t i) const { return d_[i]; }
+    T& back() { return d_[n_ - 1]; }
+    const T& back() const { return d_[n_ - 1]; }
+    T& front() { return d_[0]; }
+    iterator begin() { return d_; }
+    iterator end() { return d_ + n_; }
+    const_iterator begin() const { return d_; }
+    const_iterator end() const { return d_ + n_; }
+    void reserve(size_t c) {
+        if (c <= c_) return;
+        T* nd = static_cast<T*>(::malloc(c * sizeof(T)));
+        for (size_t i = 0; i < n_; ++i) { new (nd + i) T(std::move(d_[i])); d_[i].~T(); }
+        ::free(d_);
+        d_ = nd;
+        c_ = c;
+    }
+    void push_back(const T& v) { if (n_ == c_) { T tmp(v); grow(); new (d_ + n_) T(std::move(tmp)); } else new (d_ + n_) T(v); ++n_; }
+    void push_back(T&& v) { if (n_ == c_) { T tmp(std::move(v)); grow(); new (d_ + n_) T(std::move(tmp)); } else new (d_ + n_) T(std::move(v)); ++n_; }
+    template <class... A> T& emplace_back(A&&... a) { if (n_ == c_) grow(); new (d_ + n_) T(std::forward<A>(a)...); return d_[n_++]; }
+    void pop_back() { d_[--n_].~T(); }
+    void clear() { for (size_t i = 0; i < n_; ++i) d_[i].~T(); n_ = 0; }
+    void resize(size_t n) { if (n < n_) { for (size_t i = n; i < n_; ++i) d_[i].~T(); n_ = n; } else { reserve(n); for (size_t i = n_; i < n; ++i) new (d_ + i) T(); n_ = n; } }
+    void resize(size_t n, const T& v) { if (n < n_) resize(n); else { reserve(n); for (size_t i = n_; i < n; ++i) new (d_ + i) T(v); n_ = n; } }
+    void assign(size_t n, const T& v) { T tmp(v); clear(); reserve(n); for (size_t i = 0; i < n; ++i) new (d_ + i) T(tmp); n_ = n; }
+    iterator erase(iterator pos) { return erase(pos, pos + 1); }
+    iterator erase(iterator first, iterator last) {
+        if (first == last) return first;
+        iterator out = first;
+        for (iterator it = last; it != end(); ++it, ++out) *out = std::move(*it);
+        for (iterator it = out; it != end(); ++it) it->~T();
+        n_ = size_t(out - d_);
+        return first;
+    }
+private:
+    void grow() { reserve(c_ ? c_ * 2 : 8); }
+    T* d_ = nullptr;
+    size_t n_ = 0, c_ = 0;
+};
+}

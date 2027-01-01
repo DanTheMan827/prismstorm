@@ -1,0 +1,55 @@
+<!doctype html>
+<!--
+  Prism Storm
+  Copyright (C) 2026 Daniel Radtke
+  SPDX-License-Identifier: GPL-3.0-or-later
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prism Storm</title>
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #02020a; overflow: hidden; }
+    #canvas { display: block; width: 100vw; height: 100vh; outline: none; cursor: none; }
+    #status { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+              color: #8cf; font: 18px/1.4 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 2px; pointer-events: none; }
+  </style>
+</head>
+<body>
+  <div id="status">LOADING…</div>
+  <canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
+  <script>
+    var statusEl = document.getElementById('status');
+    var canvas = document.getElementById('canvas');
+    // keep keyboard focus on the game and stop arrows/space from scrolling the page
+    window.addEventListener('keydown', function (e) {
+      if ([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].indexOf(e.key) >= 0) e.preventDefault();
+    }, { passive: false });
+    canvas.addEventListener('mousedown', function () { canvas.focus(); });
+    var Module = {
+      canvas: canvas,
+      print: function (t) { console.log(t); },
+      printErr: function (t) { console.warn(t); },
+      setStatus: function (t) { statusEl.textContent = t ? t.toUpperCase() : ''; statusEl.style.display = t ? 'flex' : 'none'; },
+      monitorRunDependencies: function () {},
+      onRuntimeInitialized: function () { canvas.focus(); }
+    };
+    Module.setStatus('Loading…');
+  </script>
+  {{{ SCRIPT }}}
+</body>
+</html>

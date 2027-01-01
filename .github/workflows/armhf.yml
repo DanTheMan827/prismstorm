@@ -1,0 +1,44 @@
+name: armhf build (Buildroot 2015.11.1)
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+env:
+  TOOLCHAIN_URL: https://github.com/DanTheMan827/buildroot-2015.11.1/releases/download/release-fc3e135cd5901cf4d44c80125c72b3d8196f8581/buildroot-2015.11.1-fc3e135cd5901cf4d44c80125c72b3d8196f8581.tar.xz
+  TOOLCHAIN_ARCHIVE: buildroot-2015.11.1-fc3e135cd5901cf4d44c80125c72b3d8196f8581.tar.xz
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache toolchain archive
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/${{ env.TOOLCHAIN_ARCHIVE }}
+          key: toolchain-${{ env.TOOLCHAIN_ARCHIVE }}
+
+      - name: Download toolchain
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: curl -fsSL -o "$RUNNER_TEMP/$TOOLCHAIN_ARCHIVE" "$TOOLCHAIN_URL"
+
+      - name: Extract toolchain
+        run: |
+          mkdir -p "$RUNNER_TEMP/toolchain"
+          tar -xJf "$RUNNER_TEMP/$TOOLCHAIN_ARCHIVE" -C "$RUNNER_TEMP/toolchain"
+
+      # GCC 4.9.3 + SDL 2.0.14 + Mali GLES2: builds with the OpenGL ES 2 renderer, fullscreen by default,
+      # and bundles every shared library the game uses from the sysroot
+      - name: Build armhf package
+        run: tools/armhf/build.sh "$RUNNER_TEMP/toolchain/buildroot-2015.11.1" dist-armhf
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: prismstorm-armhf
+          # tarball keeps the executable bit and library layout (artifact zips drop permissions)
+          path: dist-armhf/PrismStorm-armhf.tar.gz

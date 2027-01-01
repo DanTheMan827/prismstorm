@@ -1,0 +1,25 @@
+// Prism Storm
+// Copyright (C) 2026 Daniel Radtke
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+#pragma once
+#include <stddef.h>
+extern "C" { void* malloc(size_t); void free(void*); void* realloc(void*, size_t); }
+namespace std {
+inline int abs(int v) { return v < 0 ? -v : v; }
+inline long long abs(long long v) { return v < 0 ? -v : v; }
+using ::malloc; using ::free;
+}

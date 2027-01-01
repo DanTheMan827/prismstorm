@@ -1,0 +1,56 @@
+name: Web build (GitHub Pages)
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install clang and wasm-ld
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld
+
+      # Plain clang + wasm-ld build with the bundled runtime and browser SDL layer (no Emscripten needed)
+      - name: Build WebAssembly version
+        run: web/wasm/build.sh
+
+      - name: Upload web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: prismstorm-web
+          path: web/wasm/dist
+
+      - name: Upload Pages artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/wasm/dist
+
+  deploy:
+    # Needs Settings > Pages > Source set to "GitHub Actions"
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
